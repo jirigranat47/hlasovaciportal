@@ -100,6 +100,17 @@ final class CronPresenter extends Presenter
 			");
 			$message .= "OK: Tabulka email_logs zkontrolována/vytvořena.\n";
 
+			$votesColumns = $this->connection->query("SHOW COLUMNS FROM `votes` LIKE 'is_auto_abstain'")->fetchAll();
+			if (count($votesColumns) === 0) {
+				$this->connection->query("
+					ALTER TABLE `votes`
+					ADD COLUMN `is_auto_abstain` TINYINT(1) NOT NULL DEFAULT 0 COMMENT '1 = automaticky zapoctene zdrzeni se pro nehlasujiciho pri uzavreni' AFTER `option_id`
+				");
+				$message .= "OK: Sloupec is_auto_abstain byl úspěšně přidán do tabulky votes.\n";
+			} else {
+				$message .= "INFO: Sloupec is_auto_abstain již v tabulce votes existuje.\n";
+			}
+
 		} catch (\Throwable $e) {
 			$message .= "CHYBA: " . $e->getMessage() . "\n";
 		}

@@ -39,6 +39,7 @@ class SkautisAuthManager
 	 */
 	public function processLoginToken(array $params): bool
 	{
+		$this->lastError = null;
 		if (isset($params['skautIS_Token'])) {
 			$token = $params['skautIS_Token'];
 			$roleId = isset($params['skautIS_IDRole']) ? (int)$params['skautIS_IDRole'] : null;
@@ -109,6 +110,13 @@ class SkautisAuthManager
 					// Omezíme seznam nabízených rolí pouze na Kraj, Okres, Středisko (vedoucí/admin či aktivní činovník)
 					$allowedRoles = self::filterAllowedRoles($rolesArray);
 					$this->session->allRoles = $allowedRoles;
+
+					// Pokud uživatel nemá žádnou povolenou roli a není superadmin, přihlášení zamítneme
+					if (empty($allowedRoles) && !$this->isSuperAdmin()) {
+						$this->lastError = 'Pro přístup do hlasovacího portálu potřebujete ve SkautISu aktivní roli vedoucího nebo aktivního činovníka střediska, okresu či kraje. Požádejte prosím administrátora vaší jednotky o její přidělení.';
+						$this->logout();
+						return false;
+					}
 
 					if (is_iterable($roles)) {
 						foreach ($roles as $role) {
