@@ -34,7 +34,7 @@
 			<div style="font-size: 0.82rem; color: #64748b;">
 				<span style="color: #0369a1; font-weight: 600;">{$globalStats['unitsByType']['stredisko']}</span> středisek &bull; 
 				<span style="color: #4338ca; font-weight: 600;">{$globalStats['unitsByType']['okres']}</span> okresů &bull; 
-				<span style="color: #b45309; font-weight: 600;">{$globalStats['unitsByType']['kraj']}</span> krajů
+				<span style="color: #b45309; font-weight: 600;">{$globalStats['unitsByType']['kraj']}</span> krajů{if ($globalStats['unitsByType']['zvoj'] ?? 0) > 0} &bull; <span style="color: #6b21a8; font-weight: 600;">{$globalStats['unitsByType']['zvoj']}</span> ZvOJ{/if}
 			</div>
 		</div>
 
@@ -403,6 +403,9 @@
 			</a>
 			<a n:href="this, type => 'kraj', q => $searchQuery, sort => $selectedSort" class="btn btn-sm" style="border-radius: 20px; padding: 5px 14px; font-size: 0.85rem; font-weight: {if $selectedType === 'kraj'}bold{else}500{/if}; background: {if $selectedType === 'kraj'}#0284c7{else}#f8fafc{/if}; color: {if $selectedType === 'kraj'}white{else}#475569{/if}; border: 1px solid {if $selectedType === 'kraj'}#0284c7{else}#cbd5e1{/if}; text-decoration: none;">
 				<i class="fa-solid fa-mountain-sun me-1"></i> Kraje ({$globalStats['unitsByType']['kraj']})
+			</a>
+			<a n:href="this, type => 'zvoj', q => $searchQuery, sort => $selectedSort" class="btn btn-sm" style="border-radius: 20px; padding: 5px 14px; font-size: 0.85rem; font-weight: {if $selectedType === 'zvoj'}bold{else}500{/if}; background: {if $selectedType === 'zvoj'}#0284c7{else}#f8fafc{/if}; color: {if $selectedType === 'zvoj'}white{else}#475569{/if}; border: 1px solid {if $selectedType === 'zvoj'}#0284c7{else}#cbd5e1{/if}; text-decoration: none;">
+				<i class="fa-solid fa-shield-halved me-1"></i> Zvláštní jednotky ({$globalStats['unitsByType']['zvoj'] ?? 0})
 			</a>
 		</div>
 
