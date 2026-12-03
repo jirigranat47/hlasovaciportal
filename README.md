@@ -74,6 +74,25 @@ Pro usnadnění lokálního vývoje bez nutnosti přihlašování přes reálný
 
 ---
 
+## 🧪 Testovací režim pro výpis všech rolí ze SkautISu (`debug_roles`)
+
+Standardně portál povoluje přihlášení pouze uživatelům s aktivní rolí vedoucího nebo aktivního činovníka **střediska, okresu nebo kraje** (ostatní jsou při přihlášení odmítnuti s výzvou k žádosti o roli u administrátora jednotky).
+
+Pro ladění podpory speciálních jednotek (např. Skautská ochranná služba apod.) je možné pro konkrétního testera zapnout **testovací režim** pomocí URL parametru a cookie:
+
+* **Zapnutí testovacího režimu (odkaz pro testera):**
+  * Na produkci: `https://hlasovani.skauting.cz/sign/in?debug_roles=1` (případně `/?debug_roles=1`)
+  * Lokálně: `http://localhost:8089/sign/in?debug_roles=1`
+* **Jak to funguje:**
+  1. Parametr `?debug_roles=1` uloží do prohlížeče uživatele cookie `skautis_debug_roles=1` (platná 1 den).
+  2. V tomto režimu se může přes SkautIS přihlásit i uživatel, který nemá žádnou roli střediska/okresu/kraje.
+  3. Na úvodní stránce se mu automaticky zobrazí rozbalený box **„🧪 Testovací výpis: Všechny role uživatele ze SkautISu“** se všemi jeho surovými rolemi, příznakem *Povoleno v portálu?* a kompletním **Raw JSON** výstupem ze SkautISu.
+  4. Testovací přihlášení bez povolené role se nezapisují do `user_login_logs`, takže nešpiní přehled jednotek v Superadmin portálu.
+* **Vypnutí testovacího režimu:**
+  * Kliknutím na tlačítko **„✕ Vypnout testovací režim“** v hlavičce debug boxu nebo otevřením URL s parametrem `?debug_roles=0` (cookie se smaže).
+
+---
+
 ## 👑 Superadmin Portál a správa superadministrátorů
 
 Portál slouží pro centrální správu a globální přehled o využívání aplikace napříč celou organizací Junák – český skaut. Je přístupný pouze oprávněným superadministrátorům v horní liště aplikace (zlaté tlačítko s korunkou **Superadmin**) nebo přímo na adrese [http://localhost:8089/superadmin](http://localhost:8089/superadmin).

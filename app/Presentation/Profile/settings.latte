@@ -9,6 +9,49 @@
 	</h1>
 </div>
 
+	<div class="card mb-20" style="border: 1px solid #e2e8f0; border-radius: 8px; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06); overflow: hidden; margin-bottom: 1.5rem;">
+		<div class="card-header" style="background-color: #f8fafc; border-bottom: 1px solid #e2e8f0; padding: 1rem 1.5rem;">
+			<h2 style="margin: 0; font-size: 1.25rem; color: #1e293b; display: flex; align-items: center; gap: 10px;">
+				<i class="fa-solid fa-id-card" style="color: var(--skaut-blue);"></i> Identifikace uživatele ve SkautISu
+			</h2>
+		</div>
+		<div class="card-body" style="padding: 1.5rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+			<div>
+				<div style="font-size: 0.85rem; color: #64748b; text-transform: uppercase; font-weight: 600; letter-spacing: 0.04em;">Vaše SkautIS Person ID</div>
+				<div style="display: flex; align-items: center; gap: 10px; margin-top: 4px; flex-wrap: wrap;">
+					<code id="userPersonIdValue" style="font-size: 1.35rem; font-weight: bold; color: var(--skaut-blue); background: #eff6ff; padding: 4px 12px; border-radius: 6px; border: 1px solid #bfdbfe;">{$userData['personId']}</code>
+					<button type="button" id="copyPersonIdBtn" class="btn" style="background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; padding: 5px 12px; font-size: 0.85rem; border-radius: 6px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
+						<i class="fa-regular fa-copy"></i> Zkopírovat ID
+					</button>
+				</div>
+				<p style="color: #64748b; font-size: 0.88rem; margin: 8px 0 0 0;">
+					Toto ID můžete předat administrátorovi jednotky (např. mimo váš kraj), pokud vás potřebuje přidat mezi členy rady.
+				</p>
+			</div>
+		</div>
+	</div>
+
+	<script>
+	document.getElementById('copyPersonIdBtn')?.addEventListener('click', function () {
+		const idText = document.getElementById('userPersonIdValue')?.textContent?.trim();
+		if (!idText || !navigator.clipboard) return;
+		navigator.clipboard.writeText(idText).then(() => {
+			const btn = this;
+			const orig = btn.innerHTML;
+			btn.innerHTML = '<i class="fa-solid fa-check"></i> Zkopírováno';
+			btn.style.background = '#dcfce7';
+			btn.style.color = '#166534';
+			btn.style.borderColor = '#86efac';
+			setTimeout(() => {
+				btn.innerHTML = orig;
+				btn.style.background = '#f1f5f9';
+				btn.style.color = '#334155';
+				btn.style.borderColor = '#cbd5e1';
+			}, 2000);
+		});
+	});
+	</script>
+
 	<div class="card mb-20" style="border: 1px solid #e2e8f0; border-radius: 8px; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06); overflow: hidden;">
 		<div class="card-header" style="background-color: #f8fafc; border-bottom: 1px solid #e2e8f0; padding: 1rem 1.5rem;">
 			<h2 style="margin: 0; font-size: 1.25rem; color: #1e293b; display: flex; align-items: center; gap: 10px;">

@@ -69,8 +69,13 @@ final class HomePresenter extends BasePresenter
 		$this->template->userVotes = $userVotes;
 		$this->template->unnotifiedElections = $unnotifiedElections;
 		$this->template->unnotifiedElectionsCount = count($unnotifiedElections);
-		$this->template->allUserRoles = $isLoggedIn ? $this->skautisAuthManager->getAllUserRoles() : [];
-		$this->template->debugRoles = $this->skautisAuthManager->isDebugRoles();
+		$isDebugRoles = $this->skautisAuthManager->isDebugRoles();
+		$this->template->allUserRoles = $isLoggedIn
+			? ($isDebugRoles ? $this->skautisAuthManager->getRawUserRoles() : $this->skautisAuthManager->getAllUserRoles())
+			: [];
+		$this->template->debugRoles = $isDebugRoles;
+		$this->template->isDebugCookie = $this->getHttpRequest()->getCookie('skautis_debug_roles') === '1'
+			|| $this->getHttpRequest()->getQuery('debug_roles') === '1';
 	}
 
 	public function handleSendBatchNotification(): void

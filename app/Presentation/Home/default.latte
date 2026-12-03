@@ -71,15 +71,23 @@
 		</div>
 	{/if}
 
-	{* TESTOVACÍ VÝPIS VŠECH ROLÍ UŽIVATELE (pouze pokud je povoleno v neonu: skautis.debugRoles) *}
-	{if !empty($allUserRoles) && $debugRoles}
+	{* TESTOVACÍ VÝPIS VŠECH ROLÍ UŽIVATELE (povoleno v neonu nebo přes ?debug_roles=1 / cookie) *}
+	{if $debugRoles}
 		<div style="margin-bottom: 2.5rem; background: #f8fafc; border: 2px dashed #0284c7; border-radius: 8px; padding: 1.25rem; box-shadow: 0 2px 4px rgba(0,0,0,0.05);">
-			<details>
-				<summary style="cursor: pointer; font-weight: bold; color: #0369a1; font-size: 1.05rem; display: flex; align-items: center; justify-content: space-between;">
-					<span>🧪 Testovací výpis: Aktivní role uživatele ze SkautISu (UserRoleAll IsActive=true) &bull; Nalezeno rolí: {count($allUserRoles)}</span>
-					<span style="font-size: 0.8rem; font-weight: normal; color: #64748b;">(Kliknutím rozbalit/sbalit)</span>
+			<details open>
+				<summary style="cursor: pointer; font-weight: bold; color: #0369a1; font-size: 1.05rem; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;">
+					<span>🧪 Testovací výpis: Všechny role uživatele ze SkautISu (UserRoleAll) &bull; Nalezeno rolí: {count($allUserRoles)}</span>
+					<span style="display: flex; align-items: center; gap: 10px;">
+						{if $isDebugCookie}
+							<a n:href="this, debug_roles => 0" style="font-size: 0.78rem; font-weight: bold; color: #b91c1c; background: #fee2e2; padding: 3px 10px; border-radius: 4px; text-decoration: none;">✕ Vypnout testovací režim</a>
+						{/if}
+						<span style="font-size: 0.8rem; font-weight: normal; color: #64748b;">(Kliknutím rozbalit/sbalit)</span>
+					</span>
 				</summary>
 				
+				{if empty($allUserRoles)}
+					<p style="margin: 1rem 0 0 0; color: #64748b;">Uživatel nemá v session uloženy žádné role ze SkautISu (zkuste se odhlásit a znovu přihlásit).</p>
+				{else}
 				<div style="overflow-x: auto; margin-top: 1rem;">
 					<table style="width: 100%; border-collapse: collapse; font-size: 0.82rem; background: white; border-radius: 6px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.1);">
 						<thead>
@@ -91,6 +99,7 @@
 								<th style="padding: 8px 10px; border: 1px solid #0369a1;">ID_Unit</th>
 								<th style="padding: 8px 10px; border: 1px solid #0369a1;">Unit</th>
 								<th style="padding: 8px 10px; border: 1px solid #0369a1;">DisplayName</th>
+								<th style="padding: 8px 10px; border: 1px solid #0369a1;">Povoleno v portálu?</th>
 								<th style="padding: 8px 10px; border: 1px solid #0369a1;">Aktivní přihlášení?</th>
 								<th style="padding: 8px 10px; border: 1px solid #0369a1;">Všechny parametry (Raw JSON)</th>
 							</tr>
@@ -98,6 +107,7 @@
 						<tbody>
 							{foreach $allUserRoles as $r}
 								{var $isActive = (($r['ID'] ?? null) == $userData['roleId']) || (($r['ID_Role'] ?? null) == $userData['roleId'])}
+								{var $isAllowed = \App\Model\SkautisAuthManager::isAllowedRole($r)}
 								<tr style="{if $isActive}background: #fef9c3; font-weight: bold;{else}background: {if $iterator->isOdd()}#ffffff{else}#f8fafc{/if};{/if}">
 									<td style="padding: 8px 10px; border: 1px solid #e2e8f0;">
 										{$r['ID'] ?? '-'}
@@ -121,6 +131,13 @@
 										{$r['DisplayName'] ?? '-'}
 									</td>
 									<td style="padding: 8px 10px; border: 1px solid #e2e8f0; text-align: center;">
+										{if $isAllowed}
+											<span style="background: #dcfce7; color: #166534; padding: 2px 8px; border-radius: 12px; font-size: 0.75rem;">Ano</span>
+										{else}
+											<span style="background: #fee2e2; color: #991b1b; padding: 2px 8px; border-radius: 12px; font-size: 0.75rem;">Ne</span>
+										{/if}
+									</td>
+									<td style="padding: 8px 10px; border: 1px solid #e2e8f0; text-align: center;">
 										{if $isActive}
 											<span style="background: #16a34a; color: white; padding: 2px 8px; border-radius: 12px; font-size: 0.75rem;">✓ Aktivní</span>
 										{else}
@@ -135,6 +152,7 @@
 						</tbody>
 					</table>
 				</div>
+				{/if}
 			</details>
 		</div>
 	{/if}

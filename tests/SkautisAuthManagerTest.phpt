@@ -125,7 +125,6 @@ class SkautisAuthManagerTest extends BaseTestCase
 		Assert::false(SkautisAuthManager::isAllowedRole(['Key' => 'hospodarKraj', 'Role' => 'Kraj: hospodář']));
 		Assert::false(SkautisAuthManager::isAllowedRole(['Role' => 'Středisko: člen']));
 		Assert::false(SkautisAuthManager::isAllowedRole(['Role' => 'Středisko: revizní komise']));
-		Assert::false(SkautisAuthManager::isAllowedRole(['Role' => 'ZvOJ: vedoucí/admin']));
 	}
 
 	public function testFilterAllowedRolesAndSorting(): void
@@ -223,6 +222,45 @@ class SkautisAuthManagerTest extends BaseTestCase
 		// Reset superadmins
 		$refProp->setValue($this->authManager, []);
 		Assert::false($this->authManager->isSuperAdmin());
+	}
+
+	public function testZvojRoles(): void
+	{
+		Assert::true(SkautisAuthManager::isAllowedRole([
+			'Key' => 'vedouciZvlastniJednotka',
+			'Role' => 'ZvOJ: vedoucí/admin',
+			'ID_Unit' => 27077,
+			'Unit' => 'Skautská ochranná služba',
+		]));
+		Assert::true(SkautisAuthManager::isAllowedRole([
+			'Key' => 'cinovnikZvlastniJednotka',
+			'Role' => 'ZvOJ: aktivní činovník',
+		]));
+		Assert::true(SkautisAuthManager::isAllowedRole([
+			'Role' => 'ZvOJ: vedoucí/admin',
+		]));
+
+		// Ověříme, že ZvOJ vedoucí má práva administrátora jednotky
+		$this->authManager->simulateLogin(
+			unitId: 27077,
+			personId: 4421,
+			personName: 'Vedoucí SOS',
+			roleKey: 'vedouciZvlastniJednotka',
+			roleName: 'ZvOJ: vedoucí/admin',
+			unitName: 'Skautská ochranná služba'
+		);
+		Assert::true($this->authManager->isAdmin());
+
+		// Aktivní činovník ZvOJ není administrátor
+		$this->authManager->simulateLogin(
+			unitId: 27077,
+			personId: 4422,
+			personName: 'Činovník SOS',
+			roleKey: 'cinovnikZvlastniJednotka',
+			roleName: 'ZvOJ: aktivní činovník',
+			unitName: 'Skautská ochranná služba'
+		);
+		Assert::false($this->authManager->isAdmin());
 	}
 }
 

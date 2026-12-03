@@ -16,6 +16,16 @@ abstract class BasePresenter extends Presenter
 	protected function startup(): void
 	{
 		parent::startup();
+
+		$debugParam = $this->getHttpRequest()->getQuery('debug_roles');
+		if ($debugParam === '1') {
+			$this->getHttpResponse()->setCookie('skautis_debug_roles', '1', '1 day', '/', null, null, true, 'Lax');
+		} elseif ($debugParam === '0') {
+			$this->getHttpResponse()->deleteCookie('skautis_debug_roles', '/');
+			$this->flashMessage('Testovací režim rolí byl vypnut.', 'info');
+			$this->redirect('this', ['debug_roles' => null]);
+		}
+
 		if ($this->baseAuthManager->isLoggedIn()) {
 			$this->baseAuthManager->keepAlive();
 			if ($this->baseAuthManager->hasSessionJustExpired()) {
