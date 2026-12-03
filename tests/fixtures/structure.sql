@@ -44,6 +44,7 @@ CREATE TABLE IF NOT EXISTS `votes` (
   `person_id` INT NOT NULL COMMENT 'SkautIS ID osoby hlasujiciho',
   `person_name` VARCHAR(150) NOT NULL COMMENT 'Jmeno hlasujiciho',
   `option_id` INT NOT NULL,
+  `is_auto_abstain` TINYINT(1) NOT NULL DEFAULT 0 COMMENT '1 = automaticky zapoctene zdrzeni se pro nehlasujiciho pri uzavreni',
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   UNIQUE KEY `unique_vote_per_user` (`election_id`, `person_id`),
   FOREIGN KEY (`election_id`) REFERENCES `elections`(`id`) ON DELETE CASCADE,

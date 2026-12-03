@@ -39,6 +39,7 @@ class SkautisAuthManager
 	 */
 	public function processLoginToken(array $params): bool
 	{
+		$this->lastError = null;
 		if (isset($params['skautIS_Token'])) {
 			$token = $params['skautIS_Token'];
 			$roleId = isset($params['skautIS_IDRole']) ? (int)$params['skautIS_IDRole'] : null;
@@ -106,9 +107,19 @@ class SkautisAuthManager
 						\Tracy\Debugger::log($rolesArray, 'user-roles');
 					}
 
+					// Uložíme i surový seznam všech rolí ze SkautISu (pro testovací režim debug_roles)
+					$this->session->rawRoles = $rolesArray;
+
 					// Omezíme seznam nabízených rolí pouze na Kraj, Okres, Středisko (vedoucí/admin či aktivní činovník)
 					$allowedRoles = self::filterAllowedRoles($rolesArray);
 					$this->session->allRoles = $allowedRoles;
+
+					// Pokud uživatel nemá žádnou povolenou roli a není superadmin ani v testovacím režimu, přihlášení zamítneme
+					if (empty($allowedRoles) && !$this->isSuperAdmin() && !$this->isDebugRoles()) {
+						$this->lastError = 'Pro přístup do hlasovacího portálu potřebujete ve SkautISu aktivní roli vedoucího nebo aktivního činovníka střediska, okresu či kraje. Požádejte prosím administrátora vaší jednotky o její přidělení.';
+						$this->logout();
+						return false;
+					}
 
 					if (is_iterable($roles)) {
 						foreach ($roles as $role) {
@@ -134,23 +145,25 @@ class SkautisAuthManager
 				}
 			}
 
-			// Auditní logování přihlášení
-			try {
-				$ip = $this->httpRequest->getRemoteAddress();
-				$userAgent = $this->httpRequest->getHeader('User-Agent');
-				$this->votingRepository->logUserLogin(
-					(int)($this->session->personId ?? 0),
-					$this->session->userName ?? 'Skaut',
-					$this->session->personName ?? 'Neznámý',
-					$this->session->unitId ? (int)$this->session->unitId : null,
-					$this->session->unitName ?? null,
-					$this->session->roleName ?? null,
-					$ip,
-					$userAgent,
-					'login'
-				);
-			} catch (\Throwable $e) {
-				\Tracy\Debugger::log($e, \Tracy\ILogger::WARNING);
+			// Auditní logování přihlášení (pouze pro uživatele s povolenou rolí nebo superadminy, aby testovací režim nešpinil přehled jednotek)
+			if (!empty($this->session->allRoles) || $this->isSuperAdmin()) {
+				try {
+					$ip = $this->httpRequest->getRemoteAddress();
+					$userAgent = $this->httpRequest->getHeader('User-Agent');
+					$this->votingRepository->logUserLogin(
+						(int)($this->session->personId ?? 0),
+						$this->session->userName ?? 'Skaut',
+						$this->session->personName ?? 'Neznámý',
+						$this->session->unitId ? (int)$this->session->unitId : null,
+						$this->session->unitName ?? null,
+						$this->session->roleName ?? null,
+						$ip,
+						$userAgent,
+						'login'
+					);
+				} catch (\Throwable $e) {
+					\Tracy\Debugger::log($e, \Tracy\ILogger::WARNING);
+				}
 			}
 
 			// Ochrana proti Session Fixation – vygenerujeme nové ID relace po přihlášení
@@ -294,6 +307,10 @@ class SkautisAuthManager
 			'vedoucistrediska',
 			'cinovnikstredisko',
 			'cinovnikstrediska',
+			'vedoucizvlastnijednotka',
+			'cinovnikzvlastnijednotka',
+			'vedoucizvoj',
+			'cinovnikzvoj',
 		];
 		if ($key !== '' && in_array($key, $allowedKeys, true)) {
 			return true;
@@ -301,13 +318,13 @@ class SkautisAuthManager
 
 		$roleName = trim((string)($role['Role'] ?? ($role['DisplayName'] ?? '')));
 
-		// Formát ze SkautISu "Jednotka: Role", např. "Středisko: vedoucí/admin", "Kraj: aktivní činovník", "Okres: vedoucí/admin"
-		if (preg_match('/^(kraj|okres|středisko|stredisko)\s*:\s*(vedoucí\/admin|vedouci\/admin|aktivní činovník|aktivni cinovnik)/ui', $roleName)) {
+		// Formát ze SkautISu "Jednotka: Role", např. "Středisko: vedoucí/admin", "Kraj: aktivní činovník", "Okres: vedoucí/admin", "ZvOJ: vedoucí/admin"
+		if (preg_match('/^(kraj|okres|středisko|stredisko|zvoj|zvláštní organizační jednotka|zvlastni organizacni jednotka)\s*:\s*(vedoucí\/admin|vedouci\/admin|aktivní činovník|aktivni cinovnik)/ui', $roleName)) {
 			return true;
 		}
 
 		// Alternativní české názvy např. v testech nebo dev simulacích: "Vedoucí střediska", "Vedoucí kraje", "Aktivní činovník okresu"
-		if (preg_match('/^(vedoucí|vedouci|aktivní činovník|aktivni cinovnik|činovník|cinovnik)\s+(kraje|okresu|střediska|strediska)/ui', $roleName)) {
+		if (preg_match('/^(vedoucí|vedouci|aktivní činovník|aktivni cinovnik|činovník|cinovnik)\s+(kraje|okresu|střediska|strediska|zvoj|zvláštní jednotky|zvlastni jednotky)/ui', $roleName)) {
 			return true;
 		}
 
@@ -329,6 +346,8 @@ class SkautisAuthManager
 			$unitPriority = 2;
 		} elseif (str_contains($key, 'stredisko') || str_contains($roleName, 'středisko') || str_contains($roleName, 'stredisko')) {
 			$unitPriority = 3;
+		} elseif (str_contains($key, 'zvlastnijednotka') || str_contains($key, 'zvoj') || str_contains($roleName, 'zvoj') || str_contains($roleName, 'zvláštní') || str_contains($roleName, 'zvlastni')) {
+			$unitPriority = 4;
 		}
 
 		$typePriority = 9;
@@ -408,11 +427,21 @@ class SkautisAuthManager
 	}
 
 	/**
-	 * Vrátí zda je povolen debug výpis rolí
+	 * Vrátí všechny surové role uživatele ze SkautISu (bez filtrování, pro testovací režim)
+	 */
+	public function getRawUserRoles(): array
+	{
+		return $this->session->rawRoles ?? [];
+	}
+
+	/**
+	 * Vrátí zda je povolen debug výpis rolí (globálně v neonu nebo přes cookie skautis_debug_roles)
 	 */
 	public function isDebugRoles(): bool
 	{
-		return $this->debugRoles;
+		return $this->debugRoles
+			|| $this->httpRequest->getCookie('skautis_debug_roles') === '1'
+			|| $this->httpRequest->getQuery('debug_roles') === '1';
 	}
 
 	/**
@@ -505,7 +534,7 @@ class SkautisAuthManager
 			return false;
 		}
 
-		$adminKeys = ['vedouciKraj', 'vedouciOkres', 'vedouciStredisko'];
+		$adminKeys = ['vedouciKraj', 'vedouciOkres', 'vedouciStredisko', 'vedouciZvlastniJednotka', 'vedouciZvoj'];
 		$roleKey = $this->session->roleKey ?? '';
 
 		foreach ($adminKeys as $key) {

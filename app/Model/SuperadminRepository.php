@@ -13,11 +13,14 @@ class SuperadminRepository
 	) {}
 
 	/**
-	 * Detekuje typ skautské jednotky (kraj, okres, středisko) z názvu a role
+	 * Detekuje typ skautské jednotky (kraj, okres, středisko, zvláštní jednotka) z názvu a role
 	 */
 	public static function detectUnitType(?string $unitName, ?string $roleName = null): string
 	{
 		$combined = mb_strtolower(trim(($unitName ?? '') . ' ' . ($roleName ?? '')), 'UTF-8');
+		if (str_contains($combined, 'zvoj') || str_contains($combined, 'zvláštní') || str_contains($combined, 'zvlastni')) {
+			return 'zvoj';
+		}
 		if (str_contains($combined, 'kraj')) {
 			return 'kraj';
 		}
@@ -35,6 +38,7 @@ class SuperadminRepository
 		return match ($type) {
 			'kraj' => ['label' => 'Kraj', 'badgeBg' => '#fef3c7', 'badgeColor' => '#92400e', 'icon' => 'fa-mountain-sun'],
 			'okres' => ['label' => 'Okres', 'badgeBg' => '#e0e7ff', 'badgeColor' => '#3730a3', 'icon' => 'fa-tree'],
+			'zvoj' => ['label' => 'Zvláštní jednotka', 'badgeBg' => '#f3e8ff', 'badgeColor' => '#6b21a8', 'icon' => 'fa-shield-halved'],
 			default => ['label' => 'Středisko', 'badgeBg' => '#dcfce7', 'badgeColor' => '#166534', 'icon' => 'fa-campground'],
 		};
 	}
@@ -48,7 +52,7 @@ class SuperadminRepository
 		$now = new \DateTime();
 
 		$unitsCount = count($units);
-		$unitsByType = ['kraj' => 0, 'okres' => 0, 'stredisko' => 0];
+		$unitsByType = ['kraj' => 0, 'okres' => 0, 'stredisko' => 0, 'zvoj' => 0];
 		foreach ($units as $u) {
 			$t = $u['unit_type'];
 			if (isset($unitsByType[$t])) {

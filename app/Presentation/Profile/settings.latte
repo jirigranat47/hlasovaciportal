@@ -38,6 +38,46 @@
 
 <div class="row justify-content-center">
 	<div class="col-lg-8 col-xl-7">
+
+		<!-- IDENTIFIKACE UŽIVATELE VE SKAUTISU -->
+		<div class="card shadow-sm mb-4">
+			<div class="card-header bg-transparent">
+				<h3 class="card-title fw-bold mb-0">
+					<i class="fa-solid fa-id-card text-primary me-2"></i> Identifikace uživatele ve SkautISu
+				</h3>
+			</div>
+			<div class="card-body">
+				<div class="text-muted small text-uppercase fw-bold mb-2">Vaše SkautIS Person ID</div>
+				<div class="d-flex align-items-center gap-2 flex-wrap">
+					<code id="userPersonIdValue" class="fs-3 fw-bold text-primary bg-primary-lt px-3 py-1 rounded border border-primary-subtle">{$userData['personId']}</code>
+					<button type="button" id="copyPersonIdBtn" class="btn btn-sm btn-outline-secondary">
+						<i class="fa-regular fa-copy me-1"></i> Zkopírovat ID
+					</button>
+				</div>
+				<div class="text-muted small mt-2">
+					Toto ID můžete předat administrátorovi jednotky (např. mimo váš kraj), pokud vás potřebuje přidat mezi členy rady.
+				</div>
+			</div>
+		</div>
+
+		<script>
+		document.getElementById('copyPersonIdBtn')?.addEventListener('click', function () {
+			const idText = document.getElementById('userPersonIdValue')?.textContent?.trim();
+			if (!idText || !navigator.clipboard) return;
+			navigator.clipboard.writeText(idText).then(() => {
+				const btn = this;
+				const orig = btn.innerHTML;
+				btn.innerHTML = '<i class="fa-solid fa-check me-1"></i> Zkopírováno';
+				btn.classList.remove('btn-outline-secondary');
+				btn.classList.add('btn-success');
+				setTimeout(() => {
+					btn.innerHTML = orig;
+					btn.classList.remove('btn-success');
+					btn.classList.add('btn-outline-secondary');
+				}, 2000);
+			});
+		});
+		</script>
 		
 		<!-- HLAVNÍ KARTA NASTAVENÍ E-MAILU -->
 		<div class="card shadow-sm mb-4">

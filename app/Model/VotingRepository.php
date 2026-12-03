@@ -818,7 +818,16 @@ class VotingRepository
 				}
 			}
 
-			$isAdopted = ($el->status === 'adopted') || ($totalMembers > 0 && ($proCount > ($totalMembers / 2)));
+			$votesSum = $proCount + $againstCount + $abstainCount;
+			if ($el->status === 'published') {
+				// Pokud hlasování právě doběhlo a cron ho ještě neuzavřel, dopočítáme nehlasující
+				$abstainCount += max(0, $totalMembers - $votesSum);
+				$electionTotalMembers = $totalMembers;
+			} else {
+				$electionTotalMembers = $votesSum > 0 ? $votesSum : $totalMembers;
+			}
+
+			$isAdopted = ($el->status === 'adopted') || ($electionTotalMembers > 0 && ($proCount > ($electionTotalMembers / 2)));
 			$statusLabel = 'NEPŘIJATO';
 			if ($el->status === 'cancelled') {
 				$statusLabel = 'Stornováno';
@@ -835,8 +844,12 @@ class VotingRepository
 			$votesDetails = [];
 			foreach ($votes as $v) {
 				$optTitle = $v->option ? $v->option->title : '–';
-				$vDate = $v->created_at ? $v->created_at->format('d. m. Y H:i') : '';
-				$votesDetails[] = "{$v->person_name}: {$optTitle}" . ($vDate ? " ({$vDate})" : '');
+				if (!empty($v->is_auto_abstain)) {
+					$votesDetails[] = "{$v->person_name}: {$optTitle} (nehlasoval)";
+				} else {
+					$vDate = $v->created_at ? $v->created_at->format('d. m. Y H:i') : '';
+					$votesDetails[] = "{$v->person_name}: {$optTitle}" . ($vDate ? " ({$vDate})" : '');
+				}
 			}
 
 			$result[] = [
@@ -855,12 +868,74 @@ class VotingRepository
 				'pro' => $proCount,
 				'against' => $againstCount,
 				'abstain' => $abstainCount,
-				'totalMembers' => $totalMembers,
+				'totalMembers' => $electionTotalMembers,
 				'votesDetails' => implode(' | ', $votesDetails),
 			];
 		}
 
 		return $result;
+	}
+
+	/**
+	 * Při uzavření hlasování zapíše nehlasujícím členům rady automatické "Zdržel se" (is_auto_abstain = 1)
+	 * a aktualizuje počítadlo v options, aby výsledek zůstal zafixovaný i při budoucí změně počtu členů rady.
+	 */
+	public function recordAutoAbstainVotes(int $electionId, int $unitId, ?\DateTimeInterface $closedAt = null): int
+	{
+		$abstainOption = $this->database->table('options')
+			->where('election_id', $electionId)
+			->where('title', 'Zdržel se')
+			->fetch();
+
+		if (!$abstainOption) {
+			return 0;
+		}
+
+		$councilMembers = $this->getCouncilMembers($unitId);
+		if (empty($councilMembers)) {
+			return 0;
+		}
+
+		$now = $closedAt ? \DateTime::createFromInterface($closedAt) : new \DateTime();
+
+		$this->database->beginTransaction();
+		try {
+			$existingPersonIds = $this->database->table('votes')
+				->where('election_id', $electionId)
+				->fetchPairs('person_id', 'person_id');
+
+			$addedCount = 0;
+			foreach ($councilMembers as $member) {
+				$personId = (int)$member->person_id;
+				if (isset($existingPersonIds[$personId])) {
+					continue;
+				}
+
+				$this->database->table('votes')->insert([
+					'election_id' => $electionId,
+					'person_id' => $personId,
+					'person_name' => $member->full_name,
+					'option_id' => (int)$abstainOption->id,
+					'is_auto_abstain' => 1,
+					'created_at' => $now,
+				]);
+				$addedCount++;
+			}
+
+			if ($addedCount > 0) {
+				$this->database->table('options')
+					->where('id', (int)$abstainOption->id)
+					->update([
+						'votes_count' => $this->database->literal('votes_count + ?', $addedCount),
+					]);
+			}
+
+			$this->database->commit();
+			return $addedCount;
+		} catch (\Throwable $e) {
+			$this->database->rollBack();
+			throw $e;
+		}
 	}
 
 	/**
@@ -879,6 +954,7 @@ class VotingRepository
 				'person_name' => $vote->person_name,
 				'option_id' => $vote->option_id,
 				'option_title' => $vote->option->title,
+				'is_auto_abstain' => (bool)$vote->is_auto_abstain,
 				'created_at' => $vote->created_at,
 			];
 		}
@@ -931,8 +1007,17 @@ class VotingRepository
 				}
 			}
 
+			$votesSum = $proCount + $againstCount + $abstainCount;
+			if ($el->status === 'published') {
+				// Pokud hlasování právě doběhlo a cron ho ještě neuzavřel, dopočítáme nehlasující
+				$abstainCount += max(0, $totalMembers - $votesSum);
+				$electionTotalMembers = $totalMembers;
+			} else {
+				$electionTotalMembers = $votesSum > 0 ? $votesSum : $totalMembers;
+			}
+
 			// Nadpoloviční většina všech členů rady (pokud již stav není uložen jako adopted / rejected)
-			$isAdopted = ($el->status === 'adopted') || ($totalMembers > 0 && ($proCount > ($totalMembers / 2)));
+			$isAdopted = ($el->status === 'adopted') || ($electionTotalMembers > 0 && ($proCount > ($electionTotalMembers / 2)));
 
 			$outcomes[$elId] = [
 				'status' => $isAdopted ? 'adopted' : 'rejected',
@@ -944,7 +1029,7 @@ class VotingRepository
 				'pro' => $proCount,
 				'against' => $againstCount,
 				'abstain' => $abstainCount,
-				'totalMembers' => $totalMembers,
+				'totalMembers' => $electionTotalMembers,
 			];
 		}
 

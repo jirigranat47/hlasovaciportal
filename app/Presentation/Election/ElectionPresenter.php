@@ -184,21 +184,42 @@ final class ElectionPresenter extends BasePresenter
 			$votedPersonIds = [];
 			$voterList = [];
 			foreach ($results['votes'] as $pId => $vote) {
-				$votedPersonIds[] = $pId;
+				if (empty($vote['is_auto_abstain'])) {
+					$votedPersonIds[] = $pId;
+				}
 				$optTitle = $vote['option_title'] ?? '';
 				if (isset($votesCount[$optTitle])) {
 					$votesCount[$optTitle]++;
 				}
 			}
 
+			$listedPersonIds = [];
 			foreach ($councilMembers as $m) {
+				$listedPersonIds[(int)$m->person_id] = true;
 				$vote = $results['votes'][$m->person_id] ?? null;
+				$hasRealVote = $vote !== null && empty($vote['is_auto_abstain']);
 				$voterList[] = [
 					'name' => $m->full_name,
-					'voted' => $vote !== null,
-					'choice' => $vote ? $vote['option_title'] : null,
-					'votedAt' => $vote ? $vote['created_at'] : null,
+					'voted' => $hasRealVote,
+					'choice' => $hasRealVote ? $vote['option_title'] : null,
+					'votedAt' => $hasRealVote ? $vote['created_at'] : null,
 				];
+			}
+
+			// Pokud hlasování již skončilo a někdo z tehdejších členů rady mezitím odešel, zobrazíme i jeho záznam
+			if ($isClosed) {
+				foreach ($results['votes'] as $pId => $vote) {
+					if (isset($listedPersonIds[(int)$pId])) {
+						continue;
+					}
+					$hasRealVote = empty($vote['is_auto_abstain']);
+					$voterList[] = [
+						'name' => $vote['person_name'],
+						'voted' => $hasRealVote,
+						'choice' => $hasRealVote ? $vote['option_title'] : null,
+						'votedAt' => $hasRealVote ? $vote['created_at'] : null,
+					];
+				}
 			}
 
 			$notVotedMembers = [];
@@ -208,13 +229,18 @@ final class ElectionPresenter extends BasePresenter
 				}
 			}
 
+			$votesSum = array_sum($votesCount);
+			$effectiveTotalMembers = ($isClosed && in_array($election->status, ['adopted', 'rejected'], true) && $votesSum > 0)
+				? $votesSum
+				: $councilMembersCount;
+
 			$proCount = $votesCount['Pro'] ?? 0;
-			$isAdopted = $proCount > ($councilMembersCount / 2);
+			$isAdopted = ($election->status === 'adopted') || ($effectiveTotalMembers > 0 && ($proCount > ($effectiveTotalMembers / 2)));
 
 			$this->template->results = $results;
 			$this->template->voterList = $voterList;
 			$this->template->votesCount = $votesCount;
-			$this->template->totalMembers = $councilMembersCount;
+			$this->template->totalMembers = $effectiveTotalMembers;
 			$this->template->notVotedMembers = $notVotedMembers;
 			$this->template->isAdopted = $isAdopted;
 			$this->template->voteHistory = $this->votingRepository->getVoteHistory($id);

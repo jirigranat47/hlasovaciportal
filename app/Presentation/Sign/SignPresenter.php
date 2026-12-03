@@ -71,7 +71,8 @@ final class SignPresenter extends BasePresenter
 				$this->restoreRequest($bl);
 			}
 		} else {
-			$this->flashMessage('Přihlášení přes SkautIS selhalo nebo vypršela platnost relace.', 'danger');
+			$errorMsg = $this->skautisAuthManager->getLastError() ?: 'Přihlášení přes SkautIS selhalo nebo vypršela platnost relace.';
+			$this->flashMessage($errorMsg, 'danger');
 		}
 
 		$this->redirect('Home:default');

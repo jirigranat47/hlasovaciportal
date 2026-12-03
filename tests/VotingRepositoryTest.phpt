@@ -197,6 +197,73 @@ class VotingRepositoryTest extends BaseTestCase
 		Assert::count(1, $person2Logs);
 		Assert::same(2002, (int)$person2Logs[0]->person_id);
 	}
+
+	public function testRecordAutoAbstainVotesAndCouncilChange(): void
+	{
+		$unitId = 99905;
+		$this->repository->addCouncilMember($unitId, 101, 'Člen 1', 'c1@skaut.cz');
+		$this->repository->addCouncilMember($unitId, 102, 'Člen 2', 'c2@skaut.cz');
+		$this->repository->addCouncilMember($unitId, 103, 'Člen 3', 'c3@skaut.cz');
+
+		$pastDate = (new \DateTime())->modify('-1 hour')->format('Y-m-d H:i:s');
+		$el = $this->repository->createElection(
+			values: [
+				'resolution_number' => '4/2027',
+				'title' => 'Test automatického zdržení se',
+				'end_date' => $pastDate,
+			],
+			unitId: $unitId,
+			createdByPersonId: 101,
+			personName: 'Člen 1'
+		);
+		$elId = (int)$el->id;
+		$this->repository->publishElection($elId, 101, 'Člen 1');
+
+		$options = array_values($this->repository->getOptions($elId));
+		$proOptId = null;
+		$abstainOptId = null;
+		foreach ($options as $opt) {
+			if ($opt->title === 'Pro') {
+				$proOptId = (int)$opt->id;
+			} elseif ($opt->title === 'Zdržel se') {
+				$abstainOptId = (int)$opt->id;
+			}
+		}
+
+		// Člen 1 hlasuje Pro, Člen 2 Zdržel se, Člen 3 nehlasuje
+		$this->repository->vote($elId, $proOptId, 101, 'Člen 1');
+		$this->repository->vote($elId, $abstainOptId, 102, 'Člen 2');
+
+		$added = $this->repository->recordAutoAbstainVotes($elId, $unitId, new \DateTime($pastDate));
+		Assert::same(1, $added);
+
+		// Opakované volání nesmí nic duplikovat
+		Assert::same(0, $this->repository->recordAutoAbstainVotes($elId, $unitId, new \DateTime($pastDate)));
+
+		// Uzavřeme hlasování
+		$el->update(['status' => 'rejected']);
+
+		// Změníme počet členů rady (přidáme 2 nové členy) – historický výsledek se nesmí změnit
+		$this->repository->addCouncilMember($unitId, 104, 'Nový Člen 4', 'c4@skaut.cz');
+		$this->repository->addCouncilMember($unitId, 105, 'Nový Člen 5', 'c5@skaut.cz');
+
+		$outcomes = $this->repository->getElectionsOutcomes([$this->repository->getElection($elId)], $unitId);
+		Assert::same(1, $outcomes[$elId]['pro']);
+		Assert::same(0, $outcomes[$elId]['against']);
+		Assert::same(2, $outcomes[$elId]['abstain']);
+		Assert::same(3, $outcomes[$elId]['totalMembers']);
+
+		$export = $this->repository->getClosedElectionsForExport($unitId);
+		Assert::count(1, $export);
+		Assert::same(2, $export[0]['abstain']);
+		Assert::same(3, $export[0]['totalMembers']);
+		Assert::contains('Člen 3: Zdržel se (nehlasoval)', $export[0]['votesDetails']);
+
+		$results = $this->repository->getElectionResults($elId);
+		Assert::false($results['votes'][101]['is_auto_abstain']);
+		Assert::false($results['votes'][102]['is_auto_abstain']);
+		Assert::true($results['votes'][103]['is_auto_abstain']);
+	}
 }
 
 (new VotingRepositoryTest($container))->run();

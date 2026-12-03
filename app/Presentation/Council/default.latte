@@ -58,9 +58,12 @@
 							<span class="input-icon-addon">
 								<i class="fa-solid fa-magnifying-glass"></i>
 							</span>
-							<input type="text" id="memberSearchInput" class="form-control" placeholder="Příjmení, jméno nebo Person ID..." autocomplete="off">
+							<input type="text" id="memberSearchInput" class="form-control" placeholder="Jméno, příjmení nebo rok..." autocomplete="off">
 							<span id="clearSearchBtn" class="position-absolute end-0 top-50 translate-middle-y me-3 cursor-pointer text-muted fw-bold fs-4" style="display: none;" onclick="clearMemberSelection()">&times;</span>
 						</div>
+						<small class="form-hint mt-1 d-block">
+							Lze hledat podle jména, příjmení, roku narození nebo ID osoby (Person ID).
+						</small>
 
 						{* Našeptávaný seznam výsledků *}
 						<div id="autocompleteResults" class="skautis-autocomplete-box"></div>

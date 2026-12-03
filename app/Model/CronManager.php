@@ -450,6 +450,9 @@ class CronManager
 					"Hlasování bylo uzavřeno. Výsledek: " . ($isAdopted ? 'PŘIJATO' : 'NEPŘIJATO') . " (Pro: {$proCount}, Proti: " . ($votesCount['Proti'] ?? 0) . ", Zdržel se: " . ($votesCount['Zdržel se'] ?? 0) . ", Celkem členů: {$totalMembers})."
 				);
 
+				// Doplníme nehlasujícím členům rady automatické "Zdržel se" (is_auto_abstain = 1)
+				$this->votingRepository->recordAutoAbstainVotes((int)$el->id, (int)$unitId, $el->end_date);
+
 				$el->update([
 					'status' => $isAdopted ? 'adopted' : 'rejected',
 					'results_sent' => 1,
